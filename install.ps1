@@ -14,7 +14,7 @@ $exeName = 'rssi-monitor.exe'
 $sourceExe = Join-Path $PSScriptRoot "target\release\$exeName"
 $targetExe = Join-Path $installDir $exeName
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runValue = 'RssiMonitor'
+$runValue = 'RssiMonitorNetQuality'
 
 # Elevate if not already running as Administrator (Program Files is protected).
 $principal = New-Object Security.Principal.WindowsPrincipal(
@@ -68,5 +68,6 @@ New-ItemProperty -Path $runKey -Name $runValue -Value $command -PropertyType Str
 Write-Host "Launch at login enabled: $command" -ForegroundColor Green
 
 Start-Process -FilePath $targetExe
-Write-Host 'Started rssi-monitor. Right-click its tray icon for options.' -ForegroundColor Green
+Write-Host 'Started rssi-monitor (Net Quality). Right-click its tray icon for options.' -ForegroundColor Green
+Write-Host "State is kept in $env:LOCALAPPDATA\RssiMonitor (config.toml, netquality.db, latest.html)." -ForegroundColor DarkGray
 Write-Host "On Windows 11, new tray icons may appear under the '^' hidden-icons menu; pin it there to keep it visible." -ForegroundColor DarkGray

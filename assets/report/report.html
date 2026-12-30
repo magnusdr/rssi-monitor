@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<title>Net Quality — 24-hour network performance report</title>
+<style>{{UPLOT_CSS}}</style>
+<style>{{REPORT_CSS}}</style>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Net Quality</h1>
+    <p class="sub" id="window-line">24-hour network performance report</p>
+  </div>
+  <div class="top-right">
+    <div id="live-chip" class="chip">offline snapshot</div>
+    <div id="generated" class="muted"></div>
+  </div>
+</header>
+
+<main>
+  <section class="cards" id="summary-cards" aria-label="Summary"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Metric provenance</h2>
+      <span class="hint">What Windows exposes natively, what is derived, and what is unavailable</span>
+    </div>
+    <div id="provenance" class="badges"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>24-hour timeline</h2>
+      <span class="hint">1-second buckets for the last hour, 10-second before · opens on the latest 5 minutes · scroll wheel or drag to zoom all charts (scroll out to 24 h) · double-click resets to the latest 5 minutes · click a legend item to hide a series</span>
+    </div>
+    <div id="chart-empty" class="empty" hidden>No timeline data yet. Let the monitor run for a few minutes, then regenerate.</div>
+    <div id="charts">
+      <div class="chart-block"><div class="chart-title">Net quality score <span class="small">0–100 · 5-minute trailing window</span></div><div id="chart-score" class="chart"></div></div>
+      <div class="chart-block"><div class="chart-title">RTT percentiles <span class="small">milliseconds · ICMP proxy</span></div><div id="chart-rtt" class="chart"></div></div>
+      <div class="chart-block"><div class="chart-title">Jitter <span class="small">milliseconds · tail p95 of consecutive ΔRTT and RFC 3550 smoothed</span></div><div id="chart-jitter" class="chart"></div></div>
+      <div class="chart-grid">
+        <div class="chart-block"><div class="chart-title">Packet loss <span class="small">percent</span></div><div id="chart-loss" class="chart"></div></div>
+        <div class="chart-block"><div class="chart-title">Longest outage per bucket <span class="small">seconds</span></div><div id="chart-outage" class="chart"></div></div>
+      </div>
+      <div class="chart-block"><div class="chart-title">Wi-Fi signal <span class="small">RSSI dBm · SNR dB</span></div><div id="chart-signal" class="chart"></div></div>
+      <div class="chart-grid">
+        <div class="chart-block"><div class="chart-title">Wi-Fi retry / channel busy <span class="small">percent</span></div><div id="chart-retry" class="chart"></div></div>
+        <div class="chart-block"><div class="chart-title">PHY link rate <span class="small">Mbps · diagnostic only</span></div><div id="chart-rate" class="chart"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Bad windows</h2>
+      <span class="hint">Worst incidents over the window, with correlated transport and Wi-Fi metrics</span>
+    </div>
+    <div id="incidents"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Link &amp; environment</h2>
+      <span class="hint">Current epoch and explicit limitations</span>
+    </div>
+    <div id="environment" class="env"></div>
+  </section>
+
+  <section class="panel method">
+    <div class="panel-head"><h2>How the score works</h2></div>
+    <div id="method"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Generated locally by rssi-monitor. No telemetry leaves this machine.</span>
+  <span id="schema-line"></span>
+</footer>
+
+<script id="report-data" type="application/json">{{REPORT_DATA}}</script>
+<script>{{UPLOT_JS}}</script>
+<script>{{REPORT_JS}}</script>
+</body>
+</html>

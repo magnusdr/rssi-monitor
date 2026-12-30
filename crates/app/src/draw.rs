@@ -1,14 +1,15 @@
 //! Small software/GDI canvas for drawing the tray icon and HUD with per-pixel
 //! alpha, crisp antialiased rounded rectangles, and ClearType-free text masks.
+#![allow(dead_code, clippy::all)]
 
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr;
 
+use windows::core::PCWSTR;
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, LR_DEFAULTCOLOR};
-use windows::core::PCWSTR;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Rgb(pub u8, pub u8, pub u8);
@@ -96,14 +97,7 @@ impl Canvas {
                 ..Default::default()
             };
             let mut bits: *mut c_void = ptr::null_mut();
-            let hbm = CreateDIBSection(
-                Some(screen),
-                &bmi,
-                DIB_RGB_COLORS,
-                &mut bits,
-                None,
-                0,
-            );
+            let hbm = CreateDIBSection(Some(screen), &bmi, DIB_RGB_COLORS, &mut bits, None, 0);
             ReleaseDC(None, screen);
             let hbm = match hbm {
                 Ok(hbm) if !bits.is_null() => hbm,
@@ -150,9 +144,7 @@ impl Canvas {
     }
 
     pub fn pixels_mut(&mut self) -> &mut [u8] {
-        unsafe {
-            std::slice::from_raw_parts_mut(self.bits, self.stride * self.height as usize)
-        }
+        unsafe { std::slice::from_raw_parts_mut(self.bits, self.stride * self.height as usize) }
     }
 
     fn blend(&mut self, x: usize, y: usize, color: Rgb, alpha: u8) {
@@ -202,9 +194,8 @@ impl Canvas {
             for px in x0..x1 {
                 let dx = (px as f32 + 0.5 - cx).abs() - inner_w;
                 let dy = (py as f32 + 0.5 - cy).abs() - inner_h;
-                let dist = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt()
-                    + dx.max(dy).min(0.0)
-                    - r;
+                let dist =
+                    (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r;
                 let coverage = (0.5 - dist).clamp(0.0, 1.0);
                 if coverage > 0.0 {
                     self.blend(
@@ -245,9 +236,8 @@ impl Canvas {
             for px in x0..x1 {
                 let dx = (px as f32 + 0.5 - cx).abs() - inner_w;
                 let dy = (py as f32 + 0.5 - cy).abs() - inner_h;
-                let dist = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt()
-                    + dx.max(dy).min(0.0)
-                    - r;
+                let dist =
+                    (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r;
                 let coverage = (half + 0.5 - dist.abs()).clamp(0.0, 1.0);
                 if coverage > 0.0 {
                     self.blend(
@@ -365,7 +355,9 @@ impl Canvas {
         if let Some(limit) = max_width {
             if self.measure(mask, font, &clipped).0 > limit {
                 let ellipsis = "…";
-                while !clipped.is_empty() && self.measure(mask, font, &format!("{clipped}{ellipsis}")).0 > limit {
+                while !clipped.is_empty()
+                    && self.measure(mask, font, &format!("{clipped}{ellipsis}")).0 > limit
+                {
                     clipped.pop();
                 }
                 clipped.push_str(ellipsis);
@@ -442,8 +434,9 @@ impl Canvas {
             biSizeImage: (xor_size + and_size) as u32,
             ..Default::default()
         };
-        let hdr_bytes =
-            unsafe { std::slice::from_raw_parts((&hdr as *const BITMAPINFOHEADER).cast::<u8>(), hdr_size) };
+        let hdr_bytes = unsafe {
+            std::slice::from_raw_parts((&hdr as *const BITMAPINFOHEADER).cast::<u8>(), hdr_size)
+        };
         dib[..hdr_size].copy_from_slice(hdr_bytes);
 
         // XOR bitmap: bottom-up BGRA with per-pixel alpha.
@@ -491,10 +484,10 @@ pub fn wide_chars(s: &str) -> Vec<u16> {
 /// Color for a given signal strength (dBm).
 pub fn signal_color(rssi_dbm: Option<i32>) -> Rgb {
     match rssi_dbm {
-        Some(dbm) if dbm >= -60 => Rgb(52, 211, 153),  // emerald
-        Some(dbm) if dbm >= -70 => Rgb(250, 204, 21),  // amber
-        Some(dbm) if dbm >= -80 => Rgb(251, 146, 60),  // orange
-        Some(_) => Rgb(248, 113, 113),                 // red
-        None => Rgb(148, 163, 184),                    // slate
+        Some(dbm) if dbm >= -60 => Rgb(52, 211, 153), // emerald
+        Some(dbm) if dbm >= -70 => Rgb(250, 204, 21), // amber
+        Some(dbm) if dbm >= -80 => Rgb(251, 146, 60), // orange
+        Some(_) => Rgb(248, 113, 113),                // red
+        None => Rgb(148, 163, 184),                   // slate
     }
 }

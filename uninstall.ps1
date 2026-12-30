@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $installDir = 'C:\Program Files\rssi-monitor'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runValue = 'RssiMonitor'
+$runValues = @('RssiMonitorNetQuality', 'RssiMonitor')
 
 $principal = New-Object Security.Principal.WindowsPrincipal(
     [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -32,17 +32,21 @@ if ($running.Count -gt 0) {
     Start-Sleep -Milliseconds 400
 }
 
-$existing = (Get-ItemProperty -Path $runKey -Name $runValue -ErrorAction SilentlyContinue).$runValue
-if ($existing) {
-    if ($existing -like '*rssi-monitor.exe*') {
-        Remove-ItemProperty -Path $runKey -Name $runValue
-        Write-Host "Removed launch-at-login entry '$runValue'." -ForegroundColor Green
-    }
-    else {
-        Write-Warning "Run key '$runValue' holds an unexpected value ('$existing'); left untouched."
+$removedAny = $false
+foreach ($runValue in $runValues) {
+    $existing = (Get-ItemProperty -Path $runKey -Name $runValue -ErrorAction SilentlyContinue).$runValue
+    if ($existing) {
+        if ($existing -like '*rssi-monitor.exe*') {
+            Remove-ItemProperty -Path $runKey -Name $runValue
+            Write-Host "Removed launch-at-login entry '$runValue'." -ForegroundColor Green
+            $removedAny = $true
+        }
+        else {
+            Write-Warning "Run key '$runValue' holds an unexpected value ('$existing'); left untouched."
+        }
     }
 }
-else {
+if (-not $removedAny) {
     Write-Host 'No launch-at-login entry to remove.'
 }
 
@@ -52,4 +56,9 @@ if (Test-Path -LiteralPath $installDir -PathType Container) {
 }
 else {
     Write-Host "Install directory not found: $installDir"
+}
+
+$stateDir = Join-Path $env:LOCALAPPDATA 'RssiMonitor'
+if (Test-Path -LiteralPath $stateDir) {
+    Write-Host "Telemetry history kept at: $stateDir (remove it manually if you no longer want the 24-hour history)." -ForegroundColor DarkGray
 }
