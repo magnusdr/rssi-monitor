@@ -1,6 +1,7 @@
 //! Report generation, artifact publishing and the periodic report worker.
 #![allow(clippy::items_after_test_module)]
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -285,8 +286,20 @@ fn b64(bytes: &[u8]) -> String {
     out
 }
 
+/// Canonicalize newlines to LF. HTML parsers normalize CRLF/CR to LF in
+/// `<style>` and `<script>` text before CSP hashes are checked, so hashing and
+/// embedding the raw include_str! bytes would break CSP on checkouts with
+/// CRLF line endings (e.g. core.autocrlf=true on Windows).
+fn normalize_newlines(text: &str) -> Cow<'_, str> {
+    if text.contains('\r') {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 fn sha256_b64(text: &str) -> String {
-    b64(&Sha256::digest(text.as_bytes()))
+    b64(&Sha256::digest(normalize_newlines(text).as_bytes()))
 }
 
 fn render_html(json_text: &str) -> Result<Vec<u8>> {
@@ -295,12 +308,12 @@ fn render_html(json_text: &str) -> Result<Vec<u8>> {
     // header still carries the full policy.
     let csp = csp_for_assets().replace("; frame-ancestors 'none'", "");
     // Insert data last so placeholder-like text in telemetry can never be re-expanded.
-    let mut html = REPORT_HTML
+    let mut html = normalize_newlines(REPORT_HTML)
         .replace("{{CSP}}", &csp)
-        .replace("{{UPLOT_CSS}}", UPLOT_CSS)
-        .replace("{{REPORT_CSS}}", REPORT_CSS)
-        .replace("{{UPLOT_JS}}", UPLOT_JS)
-        .replace("{{REPORT_JS}}", REPORT_JS);
+        .replace("{{UPLOT_CSS}}", &normalize_newlines(UPLOT_CSS))
+        .replace("{{REPORT_CSS}}", &normalize_newlines(REPORT_CSS))
+        .replace("{{UPLOT_JS}}", &normalize_newlines(UPLOT_JS))
+        .replace("{{REPORT_JS}}", &normalize_newlines(REPORT_JS));
     let Some(pos) = html.find("{{REPORT_DATA}}") else {
         return Err(anyhow!("report template has no data placeholder"));
     };
@@ -1563,6 +1576,20 @@ mod tests {
         for suffix in ["-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
         }
+    }
+
+    #[test]
+    fn csp_hashes_ignore_crlf_line_endings() {
+        let lf = REPORT_CSS;
+        let crlf = REPORT_CSS.replace('\n', "\r\n");
+        let cr = REPORT_CSS.replace('\n', "\r");
+        assert_eq!(sha256_b64(lf), sha256_b64(&crlf));
+        assert_eq!(sha256_b64(lf), sha256_b64(&cr));
+        assert_eq!(normalize_newlines(&crlf), lf);
+        assert_eq!(normalize_newlines(&cr), lf);
+        // The rendered shell is always LF-only even if assets were checked out with CRLF.
+        let html = String::from_utf8(render_html("{\"schema\":1}").unwrap()).unwrap();
+        assert!(!html.contains('\r'));
     }
 
     #[test]
